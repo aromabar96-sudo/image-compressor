@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pequeña Imagen — Image Compressor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0b1020;
+    --bg2:       #0f1530;
+    --surface:   #111828;
+    --surface2:  #161f38;
+    --border:    rgba(123,46,255,0.18);
+    --border-h:  rgba(123,46,255,0.45);
+    --purple:    #7b2eff;
+    --purple-s:  #b084ff;
+    --purple-dim: rgba(123,46,255,0.12);
+    --purple-glow: rgba(123,46,255,0.35);
+    --blue:      #2e6bff;
+    --text:      #ffffff;
+    --text-muted: rgba(255,255,255,0.5);
+    --text-dim:  rgba(255,255,255,0.25);
+    --green:     #b084ff;
+    --red:       #ff4f7b;
+    --display:   'Barlow Condensed', sans-serif;
+    --body:      'Barlow', sans-serif;
+  }
+
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--body); overflow-x: hidden; }
+
+  /* animated bg mesh */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(ellipse 60% 50% at 15% 20%, rgba(123,46,255,0.18) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 40% at 85% 70%, rgba(46,107,255,0.12) 0%, transparent 65%),
+      radial-gradient(ellipse 30% 30% at 50% 50%, rgba(176,132,255,0.06) 0%, transparent 60%);
+  }
+
+  /* subtle grid lines */
+  body::after {
+    content: '';
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(123,46,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(123,46,255,0.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+
+  .container {
+    position: relative; z-index: 1;
+    max-width: 960px; margin: 0 auto;
+    padding: 0 28px 80px;
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+  }
+
+  /* header */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 28px 0 36px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 44px;
+  }
+  .logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .logo-mark {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, var(--purple), var(--blue));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 18px var(--purple-glow);
+  }
+  .logo-mark svg { width: 20px; height: 20px; fill: #fff; }
+  .logo-text { display: flex; flex-direction: column; line-height: 1; }
+  .logo-name {
+    font-family: var(--display); font-size: 20px;
+    font-weight: 800; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--text);
+  }
+  .logo-sub {
+    font-family: var(--body); font-size: 10px;
+    font-weight: 400; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--purple-s);
+    margin-top: 2px;
+  }
+  .header-badge {
+    font-family: var(--body); font-size: 10px;
+    letter-spacing: 0.15em; text-transform: uppercase;
+    color: var(--text-dim); text-align: right; line-height: 1.6;
+  }
+
+  /* drop zone */
+  #drop-zone {
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 18px; padding: 80px 40px;
+    cursor: pointer; transition: all 0.25s;
+    background: var(--surface);
+    flex: 1; min-height: 360px;
+    position: relative; overflow: hidden;
+  }
+  #drop-zone::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse 70% 60% at 50% 90%, rgba(123,46,255,0.1) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  #drop-zone:hover, #drop-zone.drag-over {
+    border-color: var(--border-h);
+    background: var(--surface2);
+  }
+  #drop-zone:hover::before, #drop-zone.drag-over::before {
+    background: radial-gradient(ellipse 70% 60% at 50% 90%, rgba(123,46,255,0.2) 0%, transparent 70%);
+  }
+
+  .drop-icon {
+    width: 72px; height: 72px; border-radius: 50%;
+    background: var(--purple-dim);
+    border: 1px solid var(--border-h);
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    box-shadow: 0 0 24px rgba(123,46,255,0.2);
+  }
+  #drop-zone:hover .drop-icon {
+    transform: scale(1.06);
+    box-shadow: 0 0 36px rgba(123,46,255,0.4);
+  }
+  .drop-icon svg { width: 30px; height: 30px; stroke: var(--purple-s); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+  .drop-title {
+    font-family: var(--display); font-size: 22px;
+    font-weight: 700; letter-spacing: 0.04em;
+    text-transform: uppercase; color: var(--text);
+  }
+  .drop-sub {
+    font-family: var(--body); font-size: 11px;
+    color: var(--text-muted); letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .drop-divider {
+    width: 32px; height: 1px; background: linear-gradient(90deg, transparent, var(--purple), transparent);
+  }
+  .drop-btn {
+    padding: 11px 28px; border-radius: 8px;
+    border: 1px solid var(--border-h);
+    background: var(--purple-dim); color: var(--purple-s);
+    font-family: var(--display); font-size: 14px;
+    font-weight: 700; letter-spacing: 0.1em;
+    text-transform: uppercase; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .drop-btn:hover {
+    background: rgba(123,46,255,0.25);
+    border-color: var(--purple);
+    color: #fff;
+    box-shadow: 0 0 20px rgba(123,46,255,0.3);
+  }
+  #file-input { display: none; }
+
+  /* editor */
+  #editor { display: none; flex-direction: column; gap: 20px; animation: fadeUp 0.3s ease; }
+  #editor.active { display: flex; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* compare */
+  #compare-wrap {
+    position: relative; width: 100%;
+    background: #080d1a; border-radius: 16px;
+    overflow: hidden; cursor: col-resize;
+    user-select: none; min-height: 500px; max-height: 680px;
+    border: 1px solid var(--border);
+    box-shadow: 0 0 40px rgba(123,46,255,0.08);
+  }
+  #img-original, #img-compressed {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #img-original img, #img-compressed img {
+    max-width: 100%; max-height: 680px;
+    object-fit: contain; width: 100%; height: 100%;
+  }
+  #img-compressed { clip-path: inset(0 50% 0 0); }
+
+  #divider {
+    position: absolute; top: 0; bottom: 0; width: 1px;
+    background: linear-gradient(180deg, transparent, var(--purple) 20%, var(--purple-s) 80%, transparent);
+    left: 50%; transform: translateX(-50%);
+    z-index: 10; pointer-events: none;
+    box-shadow: 0 0 16px var(--purple-glow);
+  }
+  #handle {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 44px; height: 44px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--purple), var(--blue));
+    z-index: 11; pointer-events: none;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 28px var(--purple-glow);
+  }
+  #handle svg { width: 18px; height: 18px; stroke: #fff; fill: none; stroke-width: 2.5; stroke-linecap: round; }
+
+  .img-label {
+    position: absolute; top: 14px;
+    font-family: var(--body); font-size: 10px;
+    font-weight: 600; letter-spacing: 0.15em; text-transform: uppercase;
+    padding: 4px 12px; border-radius: 4px;
+    z-index: 12; pointer-events: none;
+  }
+  .label-before { left: 14px; background: rgba(11,16,32,0.75); color: var(--text-muted); border: 1px solid var(--border); }
+  .label-after  { right: 14px; background: rgba(123,46,255,0.2); color: var(--purple-s); border: 1px solid var(--border-h); }
+
+  /* stats */
+  #stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 20px;
+    transition: border-color 0.2s;
+    position: relative; overflow: hidden;
+  }
+  .stat-card::before {
+    content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--purple), transparent);
+    opacity: 0; transition: opacity 0.2s;
+  }
+  .stat-card:hover { border-color: var(--border-h); }
+  .stat-card:hover::before { opacity: 1; }
+  .s-label {
+    font-family: var(--body); font-size: 10px; font-weight: 500;
+    color: var(--text-dim); letter-spacing: 0.15em;
+    text-transform: uppercase; margin-bottom: 8px;
+  }
+  .s-val {
+    font-family: var(--display); font-size: 24px;
+    font-weight: 700; letter-spacing: 0.02em; color: var(--text);
+  }
+  .s-sub {
+    font-family: var(--body); font-size: 11px;
+    color: var(--text-muted); margin-top: 3px; letter-spacing: 0.04em;
+  }
+  .s-val.saving { color: var(--purple-s); }
+  .s-val.bloat  { color: var(--red); }
+
+  /* controls */
+  #controls-panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 22px 26px;
+    display: flex; flex-wrap: wrap; gap: 28px; align-items: center;
+  }
+  .ctrl-group { display: flex; flex-direction: column; gap: 10px; }
+  .ctrl-label {
+    font-family: var(--body); font-size: 10px; font-weight: 500;
+    color: var(--text-dim); letter-spacing: 0.15em; text-transform: uppercase;
+  }
+  .fmt-btns { display: flex; gap: 6px; }
+  .fmt-btn {
+    padding: 8px 18px; border-radius: 6px;
+    border: 1px solid var(--border); background: transparent;
+    color: var(--text-muted); font-family: var(--display);
+    font-size: 13px; font-weight: 700; letter-spacing: 0.1em;
+    text-transform: uppercase; cursor: pointer; transition: all 0.15s;
+  }
+  .fmt-btn:hover { border-color: var(--border-h); color: var(--text); }
+  .fmt-btn.active {
+    background: var(--purple-dim); border-color: var(--purple);
+    color: var(--purple-s);
+    box-shadow: 0 0 14px rgba(123,46,255,0.2);
+  }
+
+  .quality-row { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 200px; }
+  .quality-row input[type=range] {
+    -webkit-appearance: none; appearance: none;
+    flex: 1; height: 3px; border-radius: 2px;
+    background: var(--surface2); outline: none; cursor: pointer;
+  }
+  .quality-row input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--purple), var(--purple-s));
+    cursor: pointer;
+    box-shadow: 0 0 10px rgba(123,46,255,0.5);
+    transition: transform 0.1s;
+  }
+  .quality-row input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+  .quality-row input[type=range]:disabled { opacity: 0.3; cursor: default; }
+  #quality-val {
+    font-family: var(--display); font-size: 16px; font-weight: 700;
+    color: var(--purple-s); min-width: 32px; text-align: right; letter-spacing: 0.04em;
+  }
+
+  #processing {
+    font-family: var(--body); font-size: 11px;
+    color: var(--purple-s); letter-spacing: 0.1em;
+    text-transform: uppercase; min-height: 16px;
+    align-self: center; margin-left: auto;
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  #processing:empty { animation: none; }
+
+  /* actions */
+  #actions { display: flex; gap: 12px; align-items: center; }
+  #btn-download {
+    display: flex; align-items: center; gap: 10px;
+    padding: 13px 28px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--purple), var(--blue));
+    color: #fff; border: none;
+    font-family: var(--display); font-size: 15px;
+    font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
+    cursor: pointer; transition: all 0.2s;
+    box-shadow: 0 0 24px rgba(123,46,255,0.35);
+  }
+  #btn-download:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 36px rgba(123,46,255,0.55);
+  }
+  #btn-download:active { transform: translateY(0); }
+  #btn-download svg { width: 16px; height: 16px; stroke: #fff; fill: none; stroke-width: 2.5; stroke-linecap: round; }
+  #btn-reset {
+    padding: 13px 18px; border-radius: 8px;
+    border: 1px solid var(--border);
+    background: transparent; color: var(--text-muted);
+    font-family: var(--display); font-size: 13px;
+    font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+    cursor: pointer; transition: all 0.15s;
+  }
+  #btn-reset:hover { border-color: var(--border-h); color: var(--text); }
+
+  footer {
+    margin-top: auto; padding-top: 44px;
+    font-family: var(--body); font-size: 10px;
+    color: var(--text-dim); letter-spacing: 0.12em;
+    text-align: center; text-transform: uppercase;
+    border-top: 1px solid var(--border);
+  }
+  footer span { color: var(--purple-s); }
+
+  @media (max-width: 600px) {
+    #stats { grid-template-columns: 1fr 1fr; }
+    #stats .stat-card:last-child { grid-column: span 2; }
+    header { flex-direction: column; gap: 10px; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="logo-wrap">
+      <div class="logo-mark">
+        <svg viewBox="0 0 24 24"><path d="M12 2L2 19h20L12 2z"/><path d="M12 8v6M12 16v2" stroke="#fff" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>
+      </div>
+      <div class="logo-text">
+        <span class="logo-name">Pequeña Imagen</span>
+        <span class="logo-sub">Image Compression</span>
+      </div>
+    </div>
+    <div class="header-badge">Image Tools<br>2026</div>
+  </header>
+
+  <div id="drop-zone" onclick="document.getElementById('file-input').click()">
+    <div class="drop-icon">
+      <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    </div>
+    <div class="drop-title">Drop your image here</div>
+    <div class="drop-divider"></div>
+    <div class="drop-sub">JPEG · PNG · WebP · GIF — up to 20 MB</div>
+    <button class="drop-btn" onclick="event.stopPropagation(); document.getElementById('file-input').click()">Browse files</button>
+    <input type="file" id="file-input" accept="image/*">
+  </div>
+
+  <div id="editor">
+    <div id="compare-wrap">
+      <div id="img-original"><img id="orig-img" alt="Original"></div>
+      <div id="img-compressed"><img id="comp-img" alt="Compressed"></div>
+      <div id="divider"></div>
+      <div id="handle">
+        <svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/><polyline points="12 19 5 12 12 5"/></svg>
+      </div>
+      <span class="img-label label-before">Original</span>
+      <span class="img-label label-after">Compressed</span>
+    </div>
+
+    <div id="stats">
+      <div class="stat-card">
+        <div class="s-label">Original size</div>
+        <div class="s-val" id="orig-size-val">—</div>
+        <div class="s-sub" id="orig-dim">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="s-label">Output size</div>
+        <div class="s-val" id="comp-size-val">—</div>
+        <div class="s-sub" id="comp-fmt">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="s-label">Savings</div>
+        <div class="s-val" id="savings-val">—</div>
+        <div class="s-sub" id="savings-sub">—</div>
+      </div>
+    </div>
+
+    <div id="controls-panel">
+      <div class="ctrl-group">
+        <span class="ctrl-label">Format</span>
+        <div class="fmt-btns">
+          <button class="fmt-btn active" data-fmt="jpeg">JPEG</button>
+          <button class="fmt-btn" data-fmt="webp">WebP</button>
+          <button class="fmt-btn" data-fmt="png">PNG</button>
+        </div>
+      </div>
+      <div class="ctrl-group" style="flex:1; min-width:200px;">
+        <span class="ctrl-label">Quality — <span id="quality-val">75</span></span>
+        <div class="quality-row">
+          <input type="range" id="quality-slider" min="1" max="100" value="75" step="1">
+        </div>
+      </div>
+      <div id="processing"></div>
+    </div>
+
+    <div id="actions">
+      <button id="btn-download">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Download
+      </button>
+      <button id="btn-reset">← New image</button>
+    </div>
+  </div>
+
+  <footer style="margin-top:40px; padding-top:24px;">
+    All processing is local &nbsp;·&nbsp; <span>Nothing leaves your device</span> &nbsp;·&nbsp; 2026
+  </footer>
+</div>
+
+<script>
+(function () {
+  const dropZone   = document.getElementById('drop-zone');
+  const fileInput  = document.getElementById('file-input');
+  const editor     = document.getElementById('editor');
+  const compareWrap = document.getElementById('compare-wrap');
+  const origImg    = document.getElementById('orig-img');
+  const compImg    = document.getElementById('comp-img');
+  const compDiv    = document.getElementById('img-compressed');
+  const divider    = document.getElementById('divider');
+  const handle     = document.getElementById('handle');
+  const qSlider    = document.getElementById('quality-slider');
+  const qVal       = document.getElementById('quality-val');
+  const origSizeEl = document.getElementById('orig-size-val');
+  const origDimEl  = document.getElementById('orig-dim');
+  const compSizeEl = document.getElementById('comp-size-val');
+  const compFmtEl  = document.getElementById('comp-fmt');
+  const savingsEl  = document.getElementById('savings-val');
+  const subEl      = document.getElementById('savings-sub');
+  const procEl     = document.getElementById('processing');
+  const btnDL      = document.getElementById('btn-download');
+  const btnReset   = document.getElementById('btn-reset');
+  const fmtBtns    = document.querySelectorAll('.fmt-btn');
+
+  let origFile = null, origImage = null, blob = null, blobUrl = null;
+  let fmt = 'jpeg', sliderX = 50, dragging = false, timer = null, baseName = 'squished';
+
+  const fmtBytes = b => b < 1024 ? b+' B' : b < 1048576 ? (b/1024).toFixed(1)+' KB' : (b/1048576).toFixed(2)+' MB';
+
+  function load(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    origFile = file;
+    baseName = file.name.replace(/\.[^.]+$/, '');
+    const r = new FileReader();
+    r.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        origImage = img;
+        origImg.src = e.target.result;
+        origSizeEl.textContent = fmtBytes(file.size);
+        origDimEl.textContent  = img.naturalWidth + ' × ' + img.naturalHeight + 'px';
+        dropZone.style.display = 'none';
+        editor.classList.add('active');
+        sliderX = 50; updateDivider(); compress();
+      };
+      img.src = e.target.result;
+    };
+    r.readAsDataURL(file);
+  }
+
+  function compress() {
+    if (!origImage) return;
+    procEl.textContent = 'Compressing…';
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const q = parseInt(qSlider.value) / 100;
+      const c = document.createElement('canvas');
+      c.width = origImage.naturalWidth; c.height = origImage.naturalHeight;
+      c.getContext('2d').drawImage(origImage, 0, 0);
+      const mime = fmt === 'jpeg' ? 'image/jpeg' : fmt === 'webp' ? 'image/webp' : 'image/png';
+      c.toBlob(b => {
+        if (!b) { procEl.textContent = 'Error.'; return; }
+        blob = b;
+        if (blobUrl) URL.revokeObjectURL(blobUrl);
+        blobUrl = URL.createObjectURL(b);
+        compImg.src = blobUrl;
+        compSizeEl.textContent = fmtBytes(b.size);
+        compFmtEl.textContent  = fmt.toUpperCase() + (fmt !== 'png' ? ' · Q' + qSlider.value : ' · lossless');
+        const saved = origFile.size - b.size;
+        const pct   = Math.round((saved / origFile.size) * 100);
+        if (saved > 0) {
+          savingsEl.textContent = fmtBytes(saved); savingsEl.className = 's-val saving';
+          subEl.textContent = pct + '% smaller';
+        } else {
+          savingsEl.textContent = '+' + fmtBytes(Math.abs(saved)); savingsEl.className = 's-val bloat';
+          subEl.textContent = 'try lower quality';
+        }
+        procEl.textContent = '';
+      }, mime, fmt !== 'png' ? q : undefined);
+    }, 120);
+  }
+
+  function updateDivider() {
+    divider.style.left = handle.style.left = sliderX + '%';
+    compDiv.style.clipPath = 'inset(0 ' + (100 - sliderX) + '% 0 0)';
+  }
+
+  compareWrap.addEventListener('mousedown', e => { dragging = true; e.preventDefault(); });
+  window.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const r = compareWrap.getBoundingClientRect();
+    sliderX = Math.max(2, Math.min(98, ((e.clientX - r.left) / r.width) * 100));
+    updateDivider();
+  });
+  window.addEventListener('mouseup', () => { dragging = false; });
+  compareWrap.addEventListener('touchstart', () => { dragging = true; }, { passive: true });
+  window.addEventListener('touchmove', e => {
+    if (!dragging) return;
+    const r = compareWrap.getBoundingClientRect();
+    sliderX = Math.max(2, Math.min(98, ((e.touches[0].clientX - r.left) / r.width) * 100));
+    updateDivider();
+  }, { passive: true });
+  window.addEventListener('touchend', () => { dragging = false; });
+
+  fmtBtns.forEach(btn => btn.addEventListener('click', () => {
+    fmtBtns.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    fmt = btn.dataset.fmt;
+    qSlider.disabled = fmt === 'png';
+    compress();
+  }));
+
+  qSlider.addEventListener('input', () => { qVal.textContent = qSlider.value; compress(); });
+
+  btnDL.addEventListener('click', () => {
+    if (!blob) return;
+    const ext = fmt === 'jpeg' ? 'jpg' : fmt;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = baseName + '-pequeña-imagen.' + ext;
+    a.click();
+  });
+
+  btnReset.addEventListener('click', () => {
+    editor.classList.remove('active');
+    dropZone.style.display = '';
+    origFile = origImage = null;
+    origImg.src = compImg.src = '';
+    fileInput.value = '';
+    if (blobUrl) { URL.revokeObjectURL(blobUrl); blobUrl = null; }
+  });
+
+  fileInput.addEventListener('change', e => { if (e.target.files[0]) load(e.target.files[0]); });
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]); });
+  document.addEventListener('dragover', e => e.preventDefault());
+  document.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0] && !editor.classList.contains('active')) load(e.dataTransfer.files[0]); });
+})();
+</script>
+</body>
+</html>
